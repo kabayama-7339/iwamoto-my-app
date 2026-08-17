@@ -1,0 +1,1577 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>出勤簿</title>
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --surface: #ffffff;
+    --surface-2: #fafbfc;
+    --border: #dcdfe4;
+    --border-strong: #c2c7cf;
+    --text: #1c1f23;
+    --text-muted: #656d76;
+    --accent: #1f5fbf;
+    --accent-weak: #e8f0fc;
+    --sat: #eef4fb;
+    --sun: #fdf0f0;
+    --sat-text: #1f5fbf;
+    --sun-text: #b3261e;
+    --ok: #1a7f4b;
+    --ok-weak: #e6f4ec;
+    --warn: #a35b00;
+    --warn-weak: #fdf3e4;
+    --danger: #b3261e;
+    --danger-weak: #fdecea;
+    --radius: 6px;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", "Meiryo", system-ui, -apple-system, sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  h1, h2, h3 { margin: 0; font-weight: 600; line-height: 1.4; }
+  h1 { font-size: 17px; }
+  h2 { font-size: 16px; }
+  h3 { font-size: 14px; }
+
+  button {
+    font: inherit;
+    cursor: pointer;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+    padding: 6px 12px;
+    border-radius: var(--radius);
+  }
+  button:hover:not(:disabled) { background: var(--surface-2); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  button.primary:hover:not(:disabled) { background: #1a52a5; }
+  button.danger {
+    background: var(--surface);
+    border-color: #e0a9a5;
+    color: var(--danger);
+  }
+  button.danger:hover:not(:disabled) { background: var(--danger-weak); }
+  button.ghost { border-color: transparent; background: transparent; padding: 4px 8px; }
+  button.ghost:hover:not(:disabled) { background: var(--surface-2); border-color: var(--border); }
+  button.sm { padding: 3px 9px; font-size: 13px; }
+
+  input, select, textarea {
+    font: inherit;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 4px;
+    padding: 5px 7px;
+    max-width: 100%;
+  }
+  input:disabled, select:disabled, textarea:disabled {
+    background: #f1f2f4;
+    color: var(--text-muted);
+  }
+  textarea { resize: vertical; }
+  label { font-size: 13px; color: var(--text-muted); display: block; margin-bottom: 3px; }
+
+  /* ---------- layout ---------- */
+
+  .topbar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 18px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .topbar .brand { font-weight: 600; font-size: 16px; letter-spacing: .02em; }
+  .topbar .spacer { flex: 1; }
+  .topbar .who { font-size: 13px; color: var(--text-muted); }
+  .topbar .who strong { color: var(--text); font-weight: 600; }
+
+  nav.tabs {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 18px;
+    display: flex;
+    gap: 2px;
+    overflow-x: auto;
+  }
+  nav.tabs button {
+    border: none;
+    background: transparent;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    padding: 9px 14px;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+  nav.tabs button[aria-current="true"] {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+    font-weight: 600;
+  }
+  nav.tabs button:hover { background: var(--surface-2); }
+
+  main { padding: 18px; max-width: 1360px; margin: 0 auto; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .card > h2, .card > h3 { margin-bottom: 12px; }
+
+  .row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+  .row.center { align-items: center; }
+  .grow { flex: 1; min-width: 120px; }
+  .muted { color: var(--text-muted); }
+  .small { font-size: 13px; }
+  .nowrap { white-space: nowrap; }
+
+  /* ---------- month header ---------- */
+
+  .sheet-head {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .month-nav { display: flex; align-items: center; gap: 6px; }
+  .month-label { font-size: 18px; font-weight: 600; min-width: 130px; text-align: center; }
+
+  .badge {
+    display: inline-block;
+    padding: 2px 9px;
+    border-radius: 11px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }
+  .badge.draft { background: var(--surface-2); color: var(--text-muted); border-color: var(--border-strong); }
+  .badge.submitted { background: var(--accent-weak); color: var(--accent); border-color: #b9d0ef; }
+  .badge.approved { background: var(--ok-weak); color: var(--ok); border-color: #a9d6bd; }
+  .badge.rejected { background: var(--danger-weak); color: var(--danger); border-color: #e8b6b2; }
+  .badge.correction { background: var(--warn-weak); color: var(--warn); border-color: #e6c99a; }
+
+  /* ---------- tables ---------- */
+
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+
+  table { border-collapse: collapse; width: 100%; font-size: 13px; background: var(--surface); }
+  th, td { border-bottom: 1px solid var(--border); padding: 5px 8px; text-align: left; vertical-align: middle; }
+  thead th {
+    background: var(--surface-2);
+    font-weight: 600;
+    font-size: 12px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    border-bottom: 1px solid var(--border-strong);
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  tr.sat td.date-cell { background: var(--sat); }
+  tr.sun td.date-cell { background: var(--sun); }
+  tr.sat td.date-cell .dow { color: var(--sat-text); }
+  tr.sun td.date-cell .dow { color: var(--sun-text); }
+  tr.today td { background: #fffdf0; }
+
+  td.date-cell { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  td.date-cell .dow { margin-left: 5px; font-weight: 600; }
+  td.date-cell .hol { display: block; font-size: 11px; color: var(--sun-text); line-height: 1.2; }
+
+  /* 備考以外の列は内容幅に縮め、余白は備考列が吸収する */
+  .sheet-table th:not(:last-child), .sheet-table td:not(:last-child) { width: 1%; white-space: nowrap; }
+  .sheet-table select.type { min-width: 106px; padding: 3px 5px; }
+  /* AM/PM 表記のロケールでも切れない幅 */
+  .sheet-table input[type="time"] { width: 122px; padding: 3px 5px; font-variant-numeric: tabular-nums; }
+  .sheet-table input.brk { width: 62px; padding: 3px 5px; text-align: right; }
+  .sheet-table input.note { width: 100%; min-width: 160px; padding: 3px 5px; }
+  .sheet-table td.calc { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  .sheet-table td.calc.zero { color: #b6bbc2; }
+  .sheet-table .flag { font-size: 11px; font-weight: 600; color: var(--warn); margin-left: 4px; }
+
+  /* ---------- summary ---------- */
+
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 10px;
+  }
+  .stat {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 9px 11px;
+    background: var(--surface-2);
+  }
+  .stat .k { font-size: 12px; color: var(--text-muted); }
+  .stat .v { font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.3; }
+  .stat .u { font-size: 12px; font-weight: 400; color: var(--text-muted); margin-left: 2px; }
+
+  /* ---------- misc ---------- */
+
+  .notice {
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    background: var(--surface-2);
+    border-radius: 4px;
+    padding: 9px 12px;
+    font-size: 13px;
+    margin-bottom: 12px;
+  }
+  .notice.warn { border-left-color: var(--warn); background: var(--warn-weak); }
+  .notice.err { border-left-color: var(--danger); background: var(--danger-weak); }
+
+  .history { list-style: none; padding: 0; margin: 0; font-size: 13px; }
+  .history li { padding: 6px 0; border-bottom: 1px dashed var(--border); }
+  .history li:last-child { border-bottom: none; }
+  .history .when { color: var(--text-muted); font-variant-numeric: tabular-nums; margin-right: 8px; }
+  .history .cmt { display: block; color: var(--text-muted); }
+
+  .empty { padding: 22px; text-align: center; color: var(--text-muted); font-size: 13px; }
+
+  /* login */
+  .login-wrap { max-width: 380px; margin: 8vh auto; }
+  .login-wrap .card { padding: 22px; }
+  .login-wrap h1 { margin-bottom: 4px; }
+  .login-wrap .field { margin-bottom: 12px; }
+  .login-wrap input, .login-wrap select { width: 100%; }
+  .pin { letter-spacing: .3em; font-variant-numeric: tabular-nums; }
+
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    background: #24282d;
+    color: #fff;
+    padding: 9px 16px;
+    border-radius: 20px;
+    font-size: 13px;
+    z-index: 50;
+    box-shadow: 0 3px 12px rgba(0,0,0,.2);
+  }
+
+  dialog {
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 0;
+    max-width: min(520px, 92vw);
+    color: var(--text);
+    background: var(--surface);
+  }
+  dialog::backdrop { background: rgba(0,0,0,.35); }
+  dialog .dlg-body { padding: 18px; }
+  dialog .dlg-foot { padding: 12px 18px; border-top: 1px solid var(--border); display: flex; gap: 8px; justify-content: flex-end; background: var(--surface-2); }
+  dialog h3 { margin-bottom: 10px; }
+  dialog textarea { width: 100%; }
+
+  @media (max-width: 640px) {
+    main { padding: 12px; }
+    .card { padding: 12px; }
+    .month-label { font-size: 16px; min-width: 108px; }
+  }
+
+  @media print {
+    body { background: #fff; }
+    .topbar, nav.tabs, .no-print, .toast, dialog { display: none !important; }
+    main { padding: 0; max-width: none; }
+    .card { border: none; padding: 0; margin-bottom: 12px; }
+    .table-wrap { overflow: visible; border-color: #999; }
+    table { font-size: 10.5px; }
+    th, td { border-bottom: 1px solid #bbb; padding: 2px 4px; }
+    thead th { position: static; }
+    .sheet-table select, .sheet-table input {
+      border: none; background: transparent; padding: 0; appearance: none;
+      color: #000;
+    }
+    .sheet-table input[type="time"] { width: auto; }
+    .sheet-table input::-webkit-calendar-picker-indicator { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+"use strict";
+
+/* ============================================================
+   出勤簿アプリ（単体HTMLファイル版）
+   - データはブラウザの localStorage に保存されます
+   - ログインは画面切替のための簡易PIN方式です（サーバー認証ではありません）
+   ============================================================ */
+
+const STORAGE_KEY = "attendance-book-v1";
+
+/* ---- 祝日データ ------------------------------------------------------------
+   表示上のマークにのみ使用します。年が変わったらここに追記してください。
+   （内閣府の公表データで必ず照合してください）
+--------------------------------------------------------------------------- */
+const HOLIDAYS = {
+  "2026-01-01": "元日",
+  "2026-01-12": "成人の日",
+  "2026-02-11": "建国記念の日",
+  "2026-02-23": "天皇誕生日",
+  "2026-03-20": "春分の日",
+  "2026-04-29": "昭和の日",
+  "2026-05-03": "憲法記念日",
+  "2026-05-04": "みどりの日",
+  "2026-05-05": "こどもの日",
+  "2026-05-06": "振替休日",
+  "2026-07-20": "海の日",
+  "2026-08-11": "山の日",
+  "2026-09-21": "敬老の日",
+  "2026-09-22": "国民の休日",
+  "2026-09-23": "秋分の日",
+  "2026-10-12": "スポーツの日",
+  "2026-11-03": "文化の日",
+  "2026-11-23": "勤労感謝の日",
+  "2027-01-01": "元日",
+  "2027-01-11": "成人の日",
+  "2027-02-11": "建国記念の日",
+  "2027-02-23": "天皇誕生日",
+  "2027-03-21": "春分の日",
+  "2027-03-22": "振替休日",
+  "2027-04-29": "昭和の日",
+  "2027-05-03": "憲法記念日",
+  "2027-05-04": "みどりの日",
+  "2027-05-05": "こどもの日",
+  "2027-07-19": "海の日",
+  "2027-08-11": "山の日",
+  "2027-09-20": "敬老の日",
+  "2027-09-23": "秋分の日",
+  "2027-10-11": "スポーツの日",
+  "2027-11-03": "文化の日",
+  "2027-11-23": "勤労感謝の日",
+};
+
+/* ---- 勤務区分 ---- */
+const DAY_TYPES = {
+  "":              { label: "—",          time: false },
+  work:            { label: "出勤",        time: true  },
+  holidayWork:     { label: "休日出勤",    time: true,  holidayWork: true },
+  halfPaidLeave:   { label: "半休(有給)",  time: true,  paid: 0.5 },
+  paidLeave:       { label: "有給休暇",    time: false, paid: 1 },
+  specialLeave:    { label: "特別休暇",    time: false, special: true },
+  compensatory:    { label: "振替休日",    time: false, off: true },
+  substituteOff:   { label: "代休",        time: false, off: true },
+  holiday:         { label: "所定休日",    time: false, off: true },
+  absence:         { label: "欠勤",        time: false, absence: true },
+};
+
+const STATUS = {
+  draft:      { label: "下書き",     cls: "draft" },
+  submitted:  { label: "申請中",     cls: "submitted" },
+  approved:   { label: "承認済",     cls: "approved" },
+  rejected:   { label: "差戻し",     cls: "rejected" },
+  correction: { label: "修正申請中", cls: "correction" },
+};
+
+const DOW = ["日", "月", "火", "水", "木", "金", "土"];
+
+/* ============================================================
+   ユーティリティ
+   ============================================================ */
+
+const uid = () =>
+  (crypto.randomUUID ? crypto.randomUUID() : "id-" + Date.now() + "-" + Math.random().toString(36).slice(2));
+
+const pad2 = (n) => String(n).padStart(2, "0");
+const ymKey = (y, m) => `${y}-${pad2(m)}`;
+const dateKey = (y, m, d) => `${y}-${pad2(m)}-${pad2(d)}`;
+const daysInMonth = (y, m) => new Date(y, m, 0).getDate();
+const sheetKey = (empId, ym) => `${empId}::${ym}`;
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+/** "09:30" -> 570 / 空欄は null */
+function toMinutes(hhmm) {
+  if (!hhmm || typeof hhmm !== "string") return null;
+  const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm.trim());
+  if (!m) return null;
+  const h = Number(m[1]), mi = Number(m[2]);
+  if (h > 47 || mi > 59) return null;
+  return h * 60 + mi;
+}
+
+/** 570 -> "9:30" */
+function fmtHM(min) {
+  if (min == null) return "";
+  const sign = min < 0 ? "-" : "";
+  const a = Math.abs(Math.round(min));
+  return `${sign}${Math.floor(a / 60)}:${pad2(a % 60)}`;
+}
+
+/** 570 -> "9.5"（小数時間） */
+function fmtHours(min) {
+  if (min == null) return "";
+  return (Math.round((min / 60) * 100) / 100).toFixed(2);
+}
+
+function fmtDateTime(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d)) return "";
+  return `${d.getFullYear()}/${pad2(d.getMonth() + 1)}/${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
+/** 区間 [s,e) と [rs,re) の重なり（分） */
+function overlap(s, e, rs, re) {
+  return Math.max(0, Math.min(e, re) - Math.max(s, rs));
+}
+
+/* ============================================================
+   状態
+   ============================================================ */
+
+let state = load();
+/** 画面の一時状態（保存しない） */
+const ui = {
+  view: "sheet",
+  targetEmployeeId: null, // 管理者が閲覧中の従業員
+  ym: null,               // 表示中の年月 "YYYY-MM"
+  loginError: "",
+};
+
+function defaultState() {
+  const adminId = uid();
+  return {
+    version: 1,
+    company: { name: "" },
+    employees: [
+      {
+        id: adminId,
+        code: "0001",
+        name: "管理者",
+        role: "admin",
+        pin: "0000",
+        workStart: "09:00",
+        workEnd: "18:00",
+        breakMinutes: 60,
+        standardDailyMinutes: 480,
+        active: true,
+      },
+    ],
+    sheets: {},
+    session: { employeeId: null },
+    seeded: true,
+  };
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return defaultState();
+    const s = JSON.parse(raw);
+    if (!s || !Array.isArray(s.employees)) return defaultState();
+    s.sheets = s.sheets || {};
+    s.session = s.session || { employeeId: null };
+    s.company = s.company || { name: "" };
+    return s;
+  } catch (e) {
+    console.error("保存データの読み込みに失敗しました", e);
+    return defaultState();
+  }
+}
+
+function save() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (e) {
+    console.error(e);
+    toast("保存に失敗しました（ブラウザの保存容量またはプライベートモードをご確認ください）");
+  }
+}
+
+/* ============================================================
+   ドメインロジック
+   ============================================================ */
+
+function currentUser() {
+  return state.employees.find((e) => e.id === state.session.employeeId) || null;
+}
+function isAdmin() {
+  const u = currentUser();
+  return !!u && u.role === "admin";
+}
+function employeeById(id) {
+  return state.employees.find((e) => e.id === id) || null;
+}
+function thisMonthYm() {
+  const now = new Date();
+  return ymKey(now.getFullYear(), now.getMonth() + 1);
+}
+
+/** 新規シートを（必要なら祝日・土日を所定休日として）作成 */
+function buildSheet(emp, ym) {
+  const [y, m] = ym.split("-").map(Number);
+  const days = {};
+  const last = daysInMonth(y, m);
+  for (let d = 1; d <= last; d++) {
+    const key = dateKey(y, m, d);
+    const dow = new Date(y, m - 1, d).getDay();
+    const isOff = dow === 0 || dow === 6 || !!HOLIDAYS[key];
+    days[key] = {
+      type: isOff ? "holiday" : "",
+      start: "",
+      end: "",
+      breakMinutes: isOff ? 0 : emp.breakMinutes,
+      note: "",
+    };
+  }
+  return {
+    employeeId: emp.id,
+    ym,
+    status: "draft",
+    days,
+    history: [],
+    submittedAt: null,
+    reviewedAt: null,
+    reviewerId: null,
+    reviewComment: "",
+    correctionReason: "",
+  };
+}
+
+/** シートを取得（無ければ作成して保存） */
+function getSheet(empId, ym, { create = true } = {}) {
+  const key = sheetKey(empId, ym);
+  let sheet = state.sheets[key];
+  if (!sheet && create) {
+    const emp = employeeById(empId);
+    if (!emp) return null;
+    sheet = buildSheet(emp, ym);
+    state.sheets[key] = sheet;
+    save();
+  }
+  if (sheet) ensureDays(sheet);
+  return sheet || null;
+}
+
+/** 月の日数分のレコードが揃っているか補正（データ移行対策） */
+function ensureDays(sheet) {
+  const [y, m] = sheet.ym.split("-").map(Number);
+  const emp = employeeById(sheet.employeeId);
+  const last = daysInMonth(y, m);
+  for (let d = 1; d <= last; d++) {
+    const key = dateKey(y, m, d);
+    if (!sheet.days[key]) {
+      sheet.days[key] = {
+        type: "", start: "", end: "",
+        breakMinutes: emp ? emp.breakMinutes : 60, note: "",
+      };
+    }
+  }
+}
+
+/**
+ * 1日分の集計。
+ * 深夜時間帯（22:00〜翌5:00）は休憩控除前の在社時間で算出します。
+ */
+function calcDay(day, emp) {
+  const res = {
+    workMinutes: 0, overtimeMinutes: 0, holidayWorkMinutes: 0,
+    nightMinutes: 0, late: false, earlyLeave: false, invalid: false,
+  };
+  const def = DAY_TYPES[day.type] || DAY_TYPES[""];
+  if (!def.time) return res;
+
+  const s = toMinutes(day.start);
+  let e = toMinutes(day.end);
+  if (s == null || e == null) {
+    res.invalid = !!(day.start || day.end); // 片方だけ入力
+    return res;
+  }
+  if (e <= s) e += 24 * 60; // 日跨ぎ
+
+  const brk = Math.max(0, Number(day.breakMinutes) || 0);
+  const span = e - s;
+  const work = Math.max(0, span - brk);
+  res.workMinutes = work;
+
+  // 深夜時間帯: [0:00,5:00) / [22:00,29:00) / [46:00,53:00)
+  res.nightMinutes =
+    overlap(s, e, 0, 300) +
+    overlap(s, e, 1320, 1740) +
+    overlap(s, e, 2760, 3180);
+
+  const standard = Math.max(0, Number(emp?.standardDailyMinutes) || 480);
+  if (def.holidayWork) {
+    res.holidayWorkMinutes = work;
+  } else {
+    res.overtimeMinutes = Math.max(0, work - standard);
+  }
+
+  if (day.type === "work") {
+    const ws = toMinutes(emp?.workStart);
+    const we = toMinutes(emp?.workEnd);
+    if (ws != null && s > ws) res.late = true;
+    if (we != null && e < we) res.earlyLeave = true;
+  }
+  return res;
+}
+
+/** 月次集計 */
+function calcMonth(sheet, emp) {
+  const t = {
+    workDays: 0, totalMinutes: 0, scheduledMinutes: 0, overtimeMinutes: 0,
+    holidayWorkMinutes: 0, holidayWorkDays: 0, nightMinutes: 0,
+    lateCount: 0, earlyLeaveCount: 0, paidLeaveDays: 0,
+    absenceDays: 0, specialLeaveDays: 0, invalidCount: 0,
+  };
+  for (const key of Object.keys(sheet.days).sort()) {
+    const day = sheet.days[key];
+    const def = DAY_TYPES[day.type] || DAY_TYPES[""];
+    const c = calcDay(day, emp);
+    t.totalMinutes += c.workMinutes;
+    t.overtimeMinutes += c.overtimeMinutes;
+    t.holidayWorkMinutes += c.holidayWorkMinutes;
+    t.nightMinutes += c.nightMinutes;
+    if (c.workMinutes > 0) t.workDays++;
+    if (c.holidayWorkMinutes > 0) t.holidayWorkDays++;
+    if (c.late) t.lateCount++;
+    if (c.earlyLeave) t.earlyLeaveCount++;
+    if (c.invalid) t.invalidCount++;
+    if (def.paid) t.paidLeaveDays += def.paid;
+    if (def.absence) t.absenceDays++;
+    if (def.special) t.specialLeaveDays++;
+  }
+  t.scheduledMinutes = t.totalMinutes - t.overtimeMinutes - t.holidayWorkMinutes;
+  return t;
+}
+
+/**
+ * 中身が空のシートか。
+ * 月を表示しただけで自動生成されたシート（土日祝が所定休日、他は未入力）を
+ * 一覧に出さないための判定です。
+ */
+function isEmptySheet(sheet) {
+  if (sheet.status !== "draft") return false;
+  if (sheet.history && sheet.history.length) return false;
+  return Object.values(sheet.days).every(
+    (d) => !d.start && !d.end && !d.note && (d.type === "" || d.type === "holiday")
+  );
+}
+
+/** 本人がこのシートを編集できるか */
+function canEditSheet(sheet) {
+  const u = currentUser();
+  if (!u || !sheet) return false;
+  if (u.role === "admin") return sheet.status !== "approved";
+  return sheet.employeeId === u.id && (sheet.status === "draft" || sheet.status === "rejected");
+}
+
+function pushHistory(sheet, action, comment) {
+  sheet.history = sheet.history || [];
+  sheet.history.unshift({
+    at: new Date().toISOString(),
+    byId: state.session.employeeId,
+    byName: currentUser()?.name || "",
+    action,
+    comment: comment || "",
+  });
+}
+
+/* ============================================================
+   描画: 共通
+   ============================================================ */
+
+const app = document.getElementById("app");
+
+function toast(msg) {
+  document.querySelectorAll(".toast").forEach((t) => t.remove());
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2600);
+}
+
+/** テキスト入力を求めるモーダル。Promise<string|null> */
+function askText({ title, label, placeholder = "", required = false, okLabel = "送信" }) {
+  return new Promise((resolve) => {
+    const dlg = document.createElement("dialog");
+    dlg.innerHTML = `
+      <form method="dialog">
+        <div class="dlg-body">
+          <h3>${esc(title)}</h3>
+          <label for="ask-ta">${esc(label)}</label>
+          <textarea id="ask-ta" rows="4" placeholder="${esc(placeholder)}"></textarea>
+          <div class="small danger-msg" style="color:var(--danger);display:none;margin-top:6px;">入力してください。</div>
+        </div>
+        <div class="dlg-foot">
+          <button type="button" data-act="cancel">キャンセル</button>
+          <button type="button" class="primary" data-act="ok">${esc(okLabel)}</button>
+        </div>
+      </form>`;
+    document.body.appendChild(dlg);
+    const ta = dlg.querySelector("#ask-ta");
+    const err = dlg.querySelector(".danger-msg");
+    const close = (val) => { dlg.close(); dlg.remove(); resolve(val); };
+    dlg.querySelector('[data-act="cancel"]').onclick = () => close(null);
+    dlg.querySelector('[data-act="ok"]').onclick = () => {
+      const v = ta.value.trim();
+      if (required && !v) { err.style.display = "block"; ta.focus(); return; }
+      close(v);
+    };
+    dlg.addEventListener("cancel", (ev) => { ev.preventDefault(); close(null); });
+    dlg.showModal();
+    ta.focus();
+  });
+}
+
+function render() {
+  const u = currentUser();
+  if (!u) { renderLogin(); return; }
+  if (!ui.ym) ui.ym = thisMonthYm();
+  if (!ui.targetEmployeeId || !employeeById(ui.targetEmployeeId)) {
+    ui.targetEmployeeId = u.role === "admin" ? u.id : u.id;
+  }
+  if (u.role !== "admin") {
+    ui.targetEmployeeId = u.id;
+    if (ui.view !== "sheet") ui.view = "sheet";
+  }
+
+  const tabs = [["sheet", "月次出勤簿"]];
+  if (u.role === "admin") {
+    tabs.push(["approvals", "承認一覧"], ["employees", "従業員管理"], ["settings", "設定・バックアップ"]);
+  }
+
+  app.innerHTML = `
+    <header class="topbar">
+      <span class="brand">出勤簿</span>
+      ${state.company.name ? `<span class="muted small">${esc(state.company.name)}</span>` : ""}
+      <span class="spacer"></span>
+      <span class="who"><strong>${esc(u.name)}</strong>（${u.role === "admin" ? "管理者" : "従業員"}）</span>
+      <button class="sm" data-act="logout">ログアウト</button>
+    </header>
+    <nav class="tabs">
+      ${tabs.map(([k, label]) =>
+        `<button data-act="tab" data-tab="${k}" aria-current="${ui.view === k}">${label}</button>`).join("")}
+    </nav>
+    <main id="main"></main>`;
+
+  app.querySelector('[data-act="logout"]').onclick = () => {
+    state.session.employeeId = null;
+    save();
+    ui.view = "sheet";
+    render();
+  };
+  app.querySelectorAll('[data-act="tab"]').forEach((b) => {
+    b.onclick = () => { ui.view = b.dataset.tab; render(); };
+  });
+
+  const main = document.getElementById("main");
+  if (ui.view === "approvals") renderApprovals(main);
+  else if (ui.view === "employees") renderEmployees(main);
+  else if (ui.view === "settings") renderSettings(main);
+  else renderSheet(main);
+}
+
+/* ============================================================
+   描画: ログイン
+   ============================================================ */
+
+function renderLogin() {
+  const actives = state.employees.filter((e) => e.active !== false);
+  const firstRun = state.employees.length === 1 && state.employees[0].pin === "0000";
+
+  app.innerHTML = `
+    <div class="login-wrap">
+      <div class="card">
+        <h1>出勤簿</h1>
+        <p class="muted small" style="margin-top:0">利用者を選び、PINを入力してください。</p>
+        ${firstRun ? `<div class="notice">初回はサンプルの管理者アカウントでログインしてください。<br>
+          <strong>管理者 / PIN 0000</strong>（ログイン後、従業員管理画面でPINを変更してください）</div>` : ""}
+        ${ui.loginError ? `<div class="notice err">${esc(ui.loginError)}</div>` : ""}
+        <form id="login-form">
+          <div class="field">
+            <label for="login-emp">利用者</label>
+            <select id="login-emp">
+              ${actives.map((e) =>
+                `<option value="${e.id}">${esc(e.name)}${e.code ? `（${esc(e.code)}）` : ""}${e.role === "admin" ? " ※管理者" : ""}</option>`).join("")}
+            </select>
+          </div>
+          <div class="field">
+            <label for="login-pin">PIN</label>
+            <input id="login-pin" class="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="••••">
+          </div>
+          <button class="primary" type="submit" style="width:100%">ログイン</button>
+        </form>
+        <p class="muted small" style="margin-bottom:0">
+          このアプリはデータをこのブラウザ内（localStorage）に保存します。PINは画面を切り替えるための簡易的な識別で、暗号化された認証ではありません。
+        </p>
+      </div>
+    </div>`;
+
+  ui.loginError = "";
+  const form = document.getElementById("login-form");
+  form.onsubmit = (ev) => {
+    ev.preventDefault();
+    const id = document.getElementById("login-emp").value;
+    const pin = document.getElementById("login-pin").value;
+    const emp = employeeById(id);
+    if (!emp || String(emp.pin || "") !== String(pin)) {
+      ui.loginError = "PINが正しくありません。";
+      renderLogin();
+      return;
+    }
+    state.session.employeeId = emp.id;
+    ui.targetEmployeeId = emp.id;
+    ui.ym = thisMonthYm();
+    ui.view = "sheet";
+    save();
+    render();
+  };
+}
+
+/* ============================================================
+   描画: 月次出勤簿
+   ============================================================ */
+
+function shiftMonth(delta) {
+  const [y, m] = ui.ym.split("-").map(Number);
+  const d = new Date(y, m - 1 + delta, 1);
+  ui.ym = ymKey(d.getFullYear(), d.getMonth() + 1);
+}
+
+function renderSheet(root) {
+  const viewer = currentUser();
+  const emp = employeeById(ui.targetEmployeeId) || viewer;
+  const sheet = getSheet(emp.id, ui.ym);
+  if (!sheet) { root.innerHTML = `<div class="card"><div class="empty">対象の従業員が見つかりません。</div></div>`; return; }
+
+  const [y, m] = ui.ym.split("-").map(Number);
+  const editable = canEditSheet(sheet);
+  const st = STATUS[sheet.status] || STATUS.draft;
+  const admin = viewer.role === "admin";
+  const isOwn = sheet.employeeId === viewer.id;
+
+  const employeeSelector = admin
+    ? `<div>
+         <label for="emp-sel">対象従業員</label>
+         <select id="emp-sel">
+           ${state.employees.filter((e) => e.active !== false)
+             .map((e) => `<option value="${e.id}" ${e.id === emp.id ? "selected" : ""}>${esc(e.name)}${e.code ? `（${esc(e.code)}）` : ""}</option>`).join("")}
+         </select>
+       </div>`
+    : "";
+
+  root.innerHTML = `
+    <div class="card">
+      <div class="sheet-head no-print">
+        <div class="month-nav">
+          <button class="sm" data-act="prev" title="前の月">‹</button>
+          <span class="month-label">${y}年${m}月</span>
+          <button class="sm" data-act="next" title="次の月">›</button>
+          <button class="sm" data-act="thismonth">今月</button>
+        </div>
+        ${employeeSelector}
+        <span class="spacer grow"></span>
+        <span class="badge ${st.cls}">${st.label}</span>
+        <button class="sm" data-act="print">印刷</button>
+      </div>
+
+      <div id="print-title" style="display:none"></div>
+      <div id="sheet-messages"></div>
+
+      <div class="row center no-print" style="margin-bottom:10px">
+        <button class="sm" data-act="fill" ${editable ? "" : "disabled"}>平日に所定時間を一括入力</button>
+        <button class="sm" data-act="clear-times" ${editable ? "" : "disabled"}>時刻をクリア</button>
+        <span class="muted small">所定 ${esc(emp.workStart || "-")}〜${esc(emp.workEnd || "-")} / 休憩 ${Number(emp.breakMinutes) || 0}分 / 1日 ${fmtHM(emp.standardDailyMinutes)}</span>
+      </div>
+
+      <div class="table-wrap">
+        <table class="sheet-table">
+          <thead>
+            <tr>
+              <th style="min-width:88px">日付</th>
+              <th>勤務区分</th>
+              <th>出勤</th>
+              <th>退勤</th>
+              <th class="num">休憩(分)</th>
+              <th class="num">実労働</th>
+              <th class="num">残業</th>
+              <th class="num">深夜</th>
+              <th style="min-width:150px">備考</th>
+            </tr>
+          </thead>
+          <tbody id="sheet-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>${y}年${m}月 集計</h2>
+      <div class="summary-grid" id="summary"></div>
+      <p class="muted small" style="margin-bottom:0">
+        残業は1日の所定労働時間（${fmtHM(emp.standardDailyMinutes)}）を超えた分、深夜は22:00〜翌5:00の在社時間（休憩控除前）です。
+      </p>
+    </div>
+
+    <div class="card no-print" id="workflow-card"></div>
+
+    <div class="card no-print">
+      <h3>履歴</h3>
+      <div id="history"></div>
+    </div>`;
+
+  // ---- ヘッダ操作 ----
+  root.querySelector('[data-act="prev"]').onclick = () => { shiftMonth(-1); render(); };
+  root.querySelector('[data-act="next"]').onclick = () => { shiftMonth(1); render(); };
+  root.querySelector('[data-act="thismonth"]').onclick = () => { ui.ym = thisMonthYm(); render(); };
+  root.querySelector('[data-act="print"]').onclick = () => {
+    const t = document.getElementById("print-title");
+    t.style.display = "block";
+    t.innerHTML = `<h2 style="margin-bottom:8px">出勤簿　${y}年${m}月　${esc(emp.name)}${emp.code ? `（${esc(emp.code)}）` : ""}</h2>`;
+    window.print();
+  };
+  const sel = root.querySelector("#emp-sel");
+  if (sel) sel.onchange = () => { ui.targetEmployeeId = sel.value; render(); };
+
+  root.querySelector('[data-act="fill"]').onclick = () => {
+    if (!canEditSheet(sheet)) return;
+    let n = 0;
+    for (const key of Object.keys(sheet.days)) {
+      const day = sheet.days[key];
+      const dow = new Date(key + "T00:00:00").getDay();
+      if (dow === 0 || dow === 6 || HOLIDAYS[key]) continue;
+      if (day.type && day.type !== "work") continue; // 休暇等は上書きしない
+      if (day.start || day.end) continue;            // 入力済みは尊重
+      day.type = "work";
+      day.start = emp.workStart || "";
+      day.end = emp.workEnd || "";
+      day.breakMinutes = Number(emp.breakMinutes) || 0;
+      n++;
+    }
+    save();
+    render();
+    toast(n ? `${n}日分に所定時間を入力しました` : "対象の日はありませんでした");
+  };
+
+  root.querySelector('[data-act="clear-times"]').onclick = () => {
+    if (!canEditSheet(sheet)) return;
+    for (const key of Object.keys(sheet.days)) {
+      sheet.days[key].start = "";
+      sheet.days[key].end = "";
+    }
+    save();
+    render();
+    toast("時刻をクリアしました");
+  };
+
+  renderMessages(sheet, editable, isOwn);
+  renderRows(sheet, emp, editable);
+  renderSummary(sheet, emp);
+  renderWorkflow(sheet, emp);
+  renderHistory(sheet);
+}
+
+function renderMessages(sheet, editable, isOwn) {
+  const box = document.getElementById("sheet-messages");
+  const parts = [];
+  if (sheet.status === "submitted") {
+    parts.push(`<div class="notice">${fmtDateTime(sheet.submittedAt)} に申請済みです。承認されるまで内容は変更できません。</div>`);
+  }
+  if (sheet.status === "approved") {
+    parts.push(`<div class="notice">${fmtDateTime(sheet.reviewedAt)} に承認されました。内容を直す場合は「修正申請」を行ってください。</div>`);
+  }
+  if (sheet.status === "rejected" && sheet.reviewComment) {
+    parts.push(`<div class="notice err"><strong>差戻しコメント:</strong> ${esc(sheet.reviewComment)}</div>`);
+  }
+  if (sheet.status === "correction") {
+    parts.push(`<div class="notice warn"><strong>修正申請中:</strong> ${esc(sheet.correctionReason || "(理由なし)")}</div>`);
+  }
+  if (!editable && (sheet.status === "draft" || sheet.status === "rejected") && !isOwn) {
+    parts.push(`<div class="notice">他の従業員の出勤簿は閲覧のみです。</div>`);
+  }
+  box.innerHTML = parts.join("");
+}
+
+function typeOptions(selected) {
+  return Object.entries(DAY_TYPES)
+    .map(([k, v]) => `<option value="${k}" ${k === selected ? "selected" : ""}>${esc(v.label)}</option>`)
+    .join("");
+}
+
+function renderRows(sheet, emp, editable) {
+  const [y, m] = sheet.ym.split("-").map(Number);
+  const last = daysInMonth(y, m);
+  const todayKey = (() => { const n = new Date(); return dateKey(n.getFullYear(), n.getMonth() + 1, n.getDate()); })();
+  const body = document.getElementById("sheet-body");
+  const rows = [];
+
+  for (let d = 1; d <= last; d++) {
+    const key = dateKey(y, m, d);
+    const day = sheet.days[key];
+    const dow = new Date(y, m - 1, d).getDay();
+    const hol = HOLIDAYS[key];
+    const cls = [];
+    if (dow === 6) cls.push("sat");
+    if (dow === 0 || hol) cls.push("sun");
+    if (key === todayKey) cls.push("today");
+    const timeEnabled = editable && (DAY_TYPES[day.type] || DAY_TYPES[""]).time;
+    const dis = editable ? "" : "disabled";
+    const tdis = timeEnabled ? "" : "disabled";
+
+    rows.push(`
+      <tr class="${cls.join(" ")}" data-date="${key}">
+        <td class="date-cell">${m}/${d}<span class="dow">${DOW[dow]}</span>${hol ? `<span class="hol">${esc(hol)}</span>` : ""}</td>
+        <td><select class="type" data-field="type" ${dis}>${typeOptions(day.type)}</select></td>
+        <td><input type="time" data-field="start" value="${esc(day.start)}" ${tdis}></td>
+        <td><input type="time" data-field="end" value="${esc(day.end)}" ${tdis}></td>
+        <td class="num"><input class="brk" type="number" min="0" max="1440" step="5" data-field="breakMinutes" value="${Number(day.breakMinutes) || 0}" ${tdis}></td>
+        <td class="calc" data-calc="work"></td>
+        <td class="calc" data-calc="overtime"></td>
+        <td class="calc" data-calc="night"></td>
+        <td><input class="note" type="text" data-field="note" value="${esc(day.note)}" maxlength="120" ${dis}></td>
+      </tr>`);
+  }
+  body.innerHTML = rows.join("");
+
+  body.querySelectorAll("tr").forEach((tr) => {
+    const key = tr.dataset.date;
+    tr.querySelectorAll("[data-field]").forEach((input) => {
+      const field = input.dataset.field;
+      const evt = field === "note" ? "input" : "change";
+      input.addEventListener(evt, () => {
+        const day = sheet.days[key];
+        if (!canEditSheet(sheet)) return;
+        if (field === "breakMinutes") {
+          day.breakMinutes = Math.max(0, Math.min(1440, Number(input.value) || 0));
+          input.value = day.breakMinutes;
+        } else if (field === "type") {
+          day.type = input.value;
+          if (!(DAY_TYPES[day.type] || DAY_TYPES[""]).time) { day.start = ""; day.end = ""; }
+          save();
+          render(); // 入力可否が変わるため作り直す
+          return;
+        } else {
+          day[field] = input.value;
+        }
+        save();
+        refreshRow(tr, sheet, emp);
+        renderSummary(sheet, emp);
+      });
+    });
+    refreshRow(tr, sheet, emp);
+  });
+}
+
+function refreshRow(tr, sheet, emp) {
+  const day = sheet.days[tr.dataset.date];
+  const c = calcDay(day, emp);
+  const set = (name, min, extra = "") => {
+    const td = tr.querySelector(`[data-calc="${name}"]`);
+    td.innerHTML = min > 0 ? fmtHM(min) + extra : "";
+    td.classList.toggle("zero", !(min > 0));
+  };
+  const flags =
+    (c.late ? '<span class="flag">遅</span>' : "") +
+    (c.earlyLeave ? '<span class="flag">早</span>' : "");
+  set("work", c.workMinutes, flags);
+  set("overtime", c.overtimeMinutes + c.holidayWorkMinutes);
+  set("night", c.nightMinutes);
+
+  const workTd = tr.querySelector('[data-calc="work"]');
+  if (c.invalid) {
+    workTd.innerHTML = '<span style="color:var(--danger);font-weight:600">要確認</span>';
+    workTd.classList.remove("zero");
+  }
+}
+
+function renderSummary(sheet, emp) {
+  const t = calcMonth(sheet, emp);
+  const stat = (k, v, u = "") =>
+    `<div class="stat"><div class="k">${k}</div><div class="v">${v}<span class="u">${u}</span></div></div>`;
+
+  document.getElementById("summary").innerHTML = [
+    stat("勤務日数", t.workDays, "日"),
+    stat("総労働時間", fmtHM(t.totalMinutes), `（${fmtHours(t.totalMinutes)}h）`),
+    stat("所定内", fmtHM(t.scheduledMinutes)),
+    stat("残業時間", fmtHM(t.overtimeMinutes), `（${fmtHours(t.overtimeMinutes)}h）`),
+    stat("休日労働", fmtHM(t.holidayWorkMinutes), `／${t.holidayWorkDays}日`),
+    stat("深夜時間", fmtHM(t.nightMinutes)),
+    stat("有給取得", t.paidLeaveDays, "日"),
+    stat("特別休暇", t.specialLeaveDays, "日"),
+    stat("欠勤", t.absenceDays, "日"),
+    stat("遅刻", t.lateCount, "回"),
+    stat("早退", t.earlyLeaveCount, "回"),
+    t.invalidCount ? stat("要確認", t.invalidCount, "件") : "",
+  ].join("");
+}
+
+function renderWorkflow(sheet, emp) {
+  const card = document.getElementById("workflow-card");
+  const viewer = currentUser();
+  const isOwn = sheet.employeeId === viewer.id;
+  const admin = viewer.role === "admin";
+  const t = calcMonth(sheet, emp);
+  const actions = [];
+
+  // --- 本人の操作 ---
+  if (isOwn && (sheet.status === "draft" || sheet.status === "rejected")) {
+    actions.push(`<button class="primary" data-wf="submit">この月の出勤簿を申請する</button>`);
+  }
+  if (isOwn && sheet.status === "approved") {
+    actions.push(`<button data-wf="request-correction">修正申請</button>`);
+  }
+  if (isOwn && sheet.status === "submitted") {
+    actions.push(`<button data-wf="withdraw">申請を取り下げる</button>`);
+  }
+
+  // --- 管理者の操作 ---
+  if (admin && sheet.status === "submitted") {
+    actions.push(`<button class="primary" data-wf="approve">承認する</button>`);
+    actions.push(`<button class="danger" data-wf="reject">差戻す</button>`);
+  }
+  if (admin && sheet.status === "correction") {
+    actions.push(`<button class="primary" data-wf="allow-correction">修正を許可（編集可能に戻す）</button>`);
+    actions.push(`<button class="danger" data-wf="deny-correction">却下（承認済のまま）</button>`);
+  }
+  if (admin && sheet.status === "approved") {
+    actions.push(`<button data-wf="unapprove">承認を解除する</button>`);
+  }
+
+  const warn = t.invalidCount
+    ? `<div class="notice err">出勤・退勤のどちらかが未入力の日が ${t.invalidCount} 件あります。申請前に確認してください。</div>`
+    : "";
+
+  card.innerHTML = `
+    <h3>申請・承認</h3>
+    ${warn}
+    ${actions.length
+      ? `<div class="row">${actions.join("")}</div>`
+      : `<p class="muted small" style="margin:0">現在この出勤簿に対して行える操作はありません。</p>`}`;
+
+  card.querySelectorAll("[data-wf]").forEach((b) => {
+    b.onclick = () => handleWorkflow(b.dataset.wf, sheet);
+  });
+}
+
+async function handleWorkflow(action, sheet) {
+  switch (action) {
+    case "submit": {
+      sheet.status = "submitted";
+      sheet.submittedAt = new Date().toISOString();
+      sheet.reviewComment = "";
+      pushHistory(sheet, "申請");
+      toast("申請しました");
+      break;
+    }
+    case "withdraw": {
+      sheet.status = "draft";
+      sheet.submittedAt = null;
+      pushHistory(sheet, "申請取下げ");
+      toast("申請を取り下げました");
+      break;
+    }
+    case "approve": {
+      sheet.status = "approved";
+      sheet.reviewedAt = new Date().toISOString();
+      sheet.reviewerId = state.session.employeeId;
+      sheet.reviewComment = "";
+      pushHistory(sheet, "承認");
+      toast("承認しました");
+      break;
+    }
+    case "reject": {
+      const reason = await askText({
+        title: "差戻し", label: "差戻しの理由（本人に表示されます）",
+        placeholder: "例: 12日の退勤時刻を確認してください", required: true, okLabel: "差戻す",
+      });
+      if (reason == null) return;
+      sheet.status = "rejected";
+      sheet.reviewedAt = new Date().toISOString();
+      sheet.reviewerId = state.session.employeeId;
+      sheet.reviewComment = reason;
+      pushHistory(sheet, "差戻し", reason);
+      toast("差戻しました");
+      break;
+    }
+    case "request-correction": {
+      const reason = await askText({
+        title: "修正申請", label: "修正したい内容と理由",
+        placeholder: "例: 20日の残業時間が反映されていないため修正したい", required: true, okLabel: "申請する",
+      });
+      if (reason == null) return;
+      sheet.status = "correction";
+      sheet.correctionReason = reason;
+      pushHistory(sheet, "修正申請", reason);
+      toast("修正申請を送信しました");
+      break;
+    }
+    case "allow-correction": {
+      sheet.status = "rejected";
+      sheet.reviewComment = "修正申請が許可されました。修正後、再度申請してください。";
+      sheet.reviewedAt = new Date().toISOString();
+      sheet.reviewerId = state.session.employeeId;
+      pushHistory(sheet, "修正許可");
+      toast("編集可能に戻しました");
+      break;
+    }
+    case "deny-correction": {
+      const reason = await askText({
+        title: "修正申請の却下", label: "却下の理由", required: true, okLabel: "却下する",
+      });
+      if (reason == null) return;
+      sheet.status = "approved";
+      sheet.correctionReason = "";
+      sheet.reviewComment = reason;
+      pushHistory(sheet, "修正申請の却下", reason);
+      toast("修正申請を却下しました");
+      break;
+    }
+    case "unapprove": {
+      sheet.status = "submitted";
+      sheet.reviewedAt = null;
+      sheet.reviewerId = null;
+      pushHistory(sheet, "承認解除");
+      toast("承認を解除しました");
+      break;
+    }
+  }
+  save();
+  render();
+}
+
+function renderHistory(sheet) {
+  const box = document.getElementById("history");
+  const items = sheet.history || [];
+  if (!items.length) { box.innerHTML = `<p class="muted small" style="margin:0">履歴はありません。</p>`; return; }
+  box.innerHTML = `<ul class="history">${items.map((h) => `
+    <li>
+      <span class="when">${fmtDateTime(h.at)}</span>
+      <strong>${esc(h.action)}</strong>
+      <span class="muted">/ ${esc(h.byName)}</span>
+      ${h.comment ? `<span class="cmt">${esc(h.comment)}</span>` : ""}
+    </li>`).join("")}</ul>`;
+}
+
+/* ============================================================
+   描画: 承認一覧（管理者）
+   ============================================================ */
+
+function renderApprovals(root) {
+  const all = Object.values(state.sheets)
+    .filter((s) => employeeById(s.employeeId) && !isEmptySheet(s))
+    .sort((a, b) => (b.ym.localeCompare(a.ym) || (employeeById(a.employeeId).code || "").localeCompare(employeeById(b.employeeId).code || "")));
+
+  const pending = all.filter((s) => s.status === "submitted" || s.status === "correction");
+  const others = all.filter((s) => s.status !== "submitted" && s.status !== "correction");
+
+  const rowsOf = (list) => list.map((s) => {
+    const emp = employeeById(s.employeeId);
+    const t = calcMonth(s, emp);
+    const st = STATUS[s.status] || STATUS.draft;
+    const [y, m] = s.ym.split("-").map(Number);
+    return `<tr>
+      <td class="nowrap">${y}年${m}月</td>
+      <td class="nowrap">${esc(emp.name)}${emp.code ? `<span class="muted small">（${esc(emp.code)}）</span>` : ""}</td>
+      <td><span class="badge ${st.cls}">${st.label}</span></td>
+      <td class="num">${t.workDays}</td>
+      <td class="num">${fmtHM(t.totalMinutes)}</td>
+      <td class="num">${fmtHM(t.overtimeMinutes)}</td>
+      <td class="nowrap muted small">${s.status === "correction" ? esc(s.correctionReason || "") : fmtDateTime(s.submittedAt)}</td>
+      <td><button class="sm" data-open="${esc(s.employeeId)}" data-ym="${s.ym}">開く</button></td>
+    </tr>`;
+  }).join("");
+
+  const table = (list, emptyMsg) => list.length ? `
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>対象月</th><th>従業員</th><th>状態</th>
+          <th class="num">勤務日数</th><th class="num">総労働</th><th class="num">残業</th>
+          <th>申請日時／理由</th><th></th>
+        </tr></thead>
+        <tbody>${rowsOf(list)}</tbody>
+      </table>
+    </div>` : `<div class="empty">${emptyMsg}</div>`;
+
+  root.innerHTML = `
+    <div class="card">
+      <h2>未処理の申請 <span class="muted small">${pending.length}件</span></h2>
+      ${table(pending, "未処理の申請はありません。")}
+    </div>
+    <div class="card">
+      <h2>すべての出勤簿</h2>
+      ${table(others, "記録がまだありません。")}
+    </div>`;
+
+  root.querySelectorAll("[data-open]").forEach((b) => {
+    b.onclick = () => {
+      ui.targetEmployeeId = b.dataset.open;
+      ui.ym = b.dataset.ym;
+      ui.view = "sheet";
+      render();
+    };
+  });
+}
+
+/* ============================================================
+   描画: 従業員管理（管理者）
+   ============================================================ */
+
+function renderEmployees(root) {
+  root.innerHTML = `
+    <div class="card">
+      <h2>従業員の追加</h2>
+      <form id="emp-add" class="row">
+        <div><label for="na-code">社員番号</label><input id="na-code" size="7" placeholder="0002"></div>
+        <div class="grow"><label for="na-name">氏名 <span style="color:var(--danger)">*</span></label><input id="na-name" placeholder="山田 太郎" required></div>
+        <div><label for="na-role">権限</label><select id="na-role"><option value="employee">従業員</option><option value="admin">管理者</option></select></div>
+        <div><label for="na-pin">PIN</label><input id="na-pin" class="pin" size="6" inputmode="numeric" placeholder="1234"></div>
+        <div><label for="na-start">始業</label><input id="na-start" type="time" value="09:00"></div>
+        <div><label for="na-end">終業</label><input id="na-end" type="time" value="18:00"></div>
+        <div><label for="na-break">休憩(分)</label><input id="na-break" type="number" min="0" step="5" value="60" size="4" style="width:76px"></div>
+        <div><label for="na-std">所定労働(分)</label><input id="na-std" type="number" min="0" step="15" value="480" style="width:88px"></div>
+        <button class="primary" type="submit">追加</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>従業員一覧 <span class="muted small">${state.employees.length}名</span></h2>
+      <p class="muted small">値を変更するとその場で保存されます。</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th>社員番号</th><th>氏名</th><th>権限</th><th>PIN</th>
+            <th>始業</th><th>終業</th><th class="num">休憩(分)</th><th class="num">所定労働(分)</th>
+            <th>在籍</th><th></th>
+          </tr></thead>
+          <tbody id="emp-body"></tbody>
+        </table>
+      </div>
+    </div>`;
+
+  document.getElementById("emp-add").onsubmit = (ev) => {
+    ev.preventDefault();
+    const name = document.getElementById("na-name").value.trim();
+    if (!name) return;
+    state.employees.push({
+      id: uid(),
+      code: document.getElementById("na-code").value.trim(),
+      name,
+      role: document.getElementById("na-role").value,
+      pin: document.getElementById("na-pin").value.trim() || "0000",
+      workStart: document.getElementById("na-start").value || "09:00",
+      workEnd: document.getElementById("na-end").value || "18:00",
+      breakMinutes: Math.max(0, Number(document.getElementById("na-break").value) || 0),
+      standardDailyMinutes: Math.max(0, Number(document.getElementById("na-std").value) || 480),
+      active: true,
+    });
+    save();
+    render();
+    toast(`${name} さんを追加しました`);
+  };
+
+  const body = document.getElementById("emp-body");
+  body.innerHTML = state.employees.map((e) => `
+    <tr data-id="${e.id}" ${e.active === false ? 'class="muted"' : ""}>
+      <td><input data-f="code" value="${esc(e.code || "")}" size="7" style="width:74px"></td>
+      <td><input data-f="name" value="${esc(e.name)}" style="width:130px"></td>
+      <td><select data-f="role">
+        <option value="employee" ${e.role !== "admin" ? "selected" : ""}>従業員</option>
+        <option value="admin" ${e.role === "admin" ? "selected" : ""}>管理者</option>
+      </select></td>
+      <td><input data-f="pin" class="pin" value="${esc(e.pin || "")}" size="6" style="width:70px"></td>
+      <td><input data-f="workStart" type="time" value="${esc(e.workStart || "")}" style="width:124px"></td>
+      <td><input data-f="workEnd" type="time" value="${esc(e.workEnd || "")}" style="width:124px"></td>
+      <td class="num"><input data-f="breakMinutes" type="number" min="0" step="5" value="${Number(e.breakMinutes) || 0}" style="width:70px;text-align:right"></td>
+      <td class="num"><input data-f="standardDailyMinutes" type="number" min="0" step="15" value="${Number(e.standardDailyMinutes) || 480}" style="width:80px;text-align:right"></td>
+      <td><input data-f="active" type="checkbox" ${e.active === false ? "" : "checked"}></td>
+      <td><button class="sm danger" data-del="${e.id}">削除</button></td>
+    </tr>`).join("");
+
+  body.querySelectorAll("tr").forEach((tr) => {
+    const emp = employeeById(tr.dataset.id);
+    tr.querySelectorAll("[data-f]").forEach((input) => {
+      input.addEventListener("change", () => {
+        const f = input.dataset.f;
+        if (f === "active") emp.active = input.checked;
+        else if (f === "breakMinutes" || f === "standardDailyMinutes") emp[f] = Math.max(0, Number(input.value) || 0);
+        else if (f === "name") {
+          const v = input.value.trim();
+          if (!v) { input.value = emp.name; return; }
+          emp.name = v;
+        } else emp[f] = input.value.trim();
+
+        if (f === "role" && emp.role !== "admin" && !state.employees.some((x) => x.role === "admin" && x.active !== false)) {
+          emp.role = "admin";
+          input.value = "admin";
+          toast("管理者が1人もいなくなるため変更できません");
+          return;
+        }
+        save();
+        if (f === "name" || f === "code" || f === "role") render();
+      });
+    });
+  });
+
+  body.querySelectorAll("[data-del]").forEach((b) => {
+    b.onclick = () => {
+      const id = b.dataset.del;
+      const emp = employeeById(id);
+      const sheetCount = Object.values(state.sheets).filter((s) => s.employeeId === id).length;
+      if (id === state.session.employeeId) { toast("ログイン中の自分自身は削除できません"); return; }
+      if (emp.role === "admin" && state.employees.filter((x) => x.role === "admin").length <= 1) {
+        toast("最後の管理者は削除できません"); return;
+      }
+      const msg = sheetCount
+        ? `${emp.name} さんと、保存済みの出勤簿 ${sheetCount} 件を削除します。元に戻せません。よろしいですか？`
+        : `${emp.name} さんを削除します。よろしいですか？`;
+      if (!confirm(msg)) return;
+      state.employees = state.employees.filter((x) => x.id !== id);
+      for (const key of Object.keys(state.sheets)) {
+        if (state.sheets[key].employeeId === id) delete state.sheets[key];
+      }
+      save();
+      render();
+      toast("削除しました");
+    };
+  });
+}
+
+/* ============================================================
+   描画: 設定・バックアップ（管理者）
+   ============================================================ */
+
+function renderSettings(root) {
+  const sheetCount = Object.values(state.sheets).filter((s) => !isEmptySheet(s)).length;
+  root.innerHTML = `
+    <div class="card">
+      <h2>事業所名</h2>
+      <div class="row">
+        <div class="grow"><input id="co-name" value="${esc(state.company.name || "")}" placeholder="株式会社○○" style="width:100%"></div>
+        <button class="primary" data-act="save-co">保存</button>
+      </div>
+      <p class="muted small" style="margin-bottom:0">画面上部と印刷時に表示されます。</p>
+    </div>
+
+    <div class="card">
+      <h2>バックアップ</h2>
+      <p class="small">データはこのブラウザ内（localStorage）にのみ保存されています。ブラウザのデータ削除や端末の変更で失われるため、定期的にバックアップを保存してください。</p>
+      <div class="row">
+        <button class="primary" data-act="export">バックアップを保存（JSON）</button>
+        <button data-act="import">バックアップから復元</button>
+        <input type="file" id="import-file" accept="application/json,.json" style="display:none">
+      </div>
+      <p class="muted small" style="margin-bottom:0">従業員 ${state.employees.length}名 / 出勤簿 ${sheetCount}件</p>
+    </div>
+
+    <div class="card">
+      <h2>データの初期化</h2>
+      <p class="small">すべての従業員と出勤簿を削除し、初期状態に戻します。元に戻せません。</p>
+      <button class="danger" data-act="reset">すべてのデータを削除</button>
+    </div>
+
+    <div class="card">
+      <h3>この出勤簿について</h3>
+      <ul class="small muted" style="margin:0;padding-left:1.2em">
+        <li>ログインPINは画面を切り替えるための簡易的な識別で、暗号化された認証ではありません。厳密なアクセス制御が必要な場合はサーバー側での認証が必要です。</li>
+        <li>残業時間は1日の所定労働時間を超えた分を集計します。週40時間超や法定休日割増などの判定は行いません。</li>
+        <li>深夜時間（22:00〜翌5:00）は在社時間ベース（休憩控除前）で算出しています。</li>
+        <li>祝日はファイル内の <code>HOLIDAYS</code> に定義しています。年度が変わる際は追記してください。</li>
+      </ul>
+    </div>`;
+
+  root.querySelector('[data-act="save-co"]').onclick = () => {
+    state.company.name = document.getElementById("co-name").value.trim();
+    save();
+    render();
+    toast("保存しました");
+  };
+
+  root.querySelector('[data-act="export"]').onclick = () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const now = new Date();
+    a.href = url;
+    a.download = `attendance-backup-${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const file = root.querySelector("#import-file");
+  root.querySelector('[data-act="import"]').onclick = () => file.click();
+  file.onchange = async () => {
+    const f = file.files?.[0];
+    if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      if (!data || !Array.isArray(data.employees)) throw new Error("形式が正しくありません");
+      if (!confirm("現在のデータをバックアップの内容で置き換えます。よろしいですか？")) return;
+      state = {
+        version: 1,
+        company: data.company || { name: "" },
+        employees: data.employees,
+        sheets: data.sheets || {},
+        session: { employeeId: null },
+      };
+      save();
+      ui.view = "sheet";
+      ui.targetEmployeeId = null;
+      ui.ym = null;
+      render();
+      toast("復元しました。ログインしてください。");
+    } catch (e) {
+      toast("読み込みに失敗しました: " + e.message);
+    } finally {
+      file.value = "";
+    }
+  };
+
+  root.querySelector('[data-act="reset"]').onclick = () => {
+    if (!confirm("すべての従業員と出勤簿を削除します。元に戻せません。よろしいですか？")) return;
+    if (!confirm("本当に削除しますか？　先にバックアップの保存をおすすめします。")) return;
+    state = defaultState();
+    save();
+    ui.view = "sheet";
+    ui.targetEmployeeId = null;
+    ui.ym = null;
+    render();
+    toast("初期化しました");
+  };
+}
+
+/* ============================================================
+   起動
+   ============================================================ */
+
+render();
+</script>
+</body>
+</html>
